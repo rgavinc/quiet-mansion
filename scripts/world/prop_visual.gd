@@ -4,11 +4,32 @@ extends RefCounted
 ## Collision, sizes and positions stay with the caller. Back End owns.
 
 const GOLD_SLOT := "gold_coin"
-## Planned floor-junk slots. None are in the manifest yet; ColorRect stays until Designer adds one.
+## Book stack is the default; _b (toy box), _c (broken chair) and _d (coal bucket)
+## are seed-picked variants. `obstacle_idle` is a last-resort alias if the manifest names it.
+const OBSTACLE_DEFAULT_SLOT := "prop_obstacle"
+const OBSTACLE_TOY_BOX_SLOT := "prop_obstacle_b"
+const OBSTACLE_VARIANT_SLOTS: PackedStringArray = [
+	"prop_obstacle",
+	"prop_obstacle_b",
+	"prop_obstacle_c",
+	"prop_obstacle_d",
+]
 const OBSTACLE_SLOTS: PackedStringArray = [
 	"prop_obstacle",
+	"prop_obstacle_b",
+	"prop_obstacle_c",
+	"prop_obstacle_d",
 	"obstacle_idle",
 ]
+## Book stack is the most common (4/7 when every variant has art).
+const OBSTACLE_SLOT_WEIGHT := {
+	"prop_obstacle": 4,
+	"prop_obstacle_b": 1,
+	"prop_obstacle_c": 1,
+	"prop_obstacle_d": 1,
+}
+## Never place the toy box within this many pixels of a chest (~one tile / 48px).
+const TOY_BOX_CHEST_CLEARANCE := 48.0
 const THROWN_VASE_SLOT := "vase_thrown"
 ## How many coin sprites to stack for a pile (the collected amount is unchanged).
 const GOLD_PILE_MAX := 5
@@ -113,8 +134,61 @@ static func add_gold_pile(parent: Node2D, amount: int) -> void:
 		spr.z_index = i
 
 
-static func add_obstacle_visual(parent: Node2D, box: Vector2) -> String:
-	var slot := first_slot(OBSTACLE_SLOTS)
+static func present_obstacle_variants() -> PackedStringArray:
+	var out := PackedStringArray()
+	for s in OBSTACLE_VARIANT_SLOTS:
+		if has_art(s):
+			out.append(s)
+	return out
+
+
+static func chest_too_close(at: Vector2, chest_positions: PackedVector2Array) -> bool:
+	for c in chest_positions:
+		if at.distance_to(c) <= TOY_BOX_CHEST_CLEARANCE:
+			return true
+	return false
+
+
+## Deterministic pick from the level seed and the obstacle's position. Same inputs,
+## same slot. `available` overrides the art-present pool (tests can drop a slot).
+static func pick_obstacle_slot(level_seed: int, at: Vector2, chest_positions: PackedVector2Array = PackedVector2Array(), available: PackedStringArray = PackedStringArray()) -> String:
+	var pool := available if not available.is_empty() else present_obstacle_variants()
+	if pool.is_empty():
+		return first_slot(OBSTACLE_SLOTS)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = _obstacle_rng_seed(level_seed, at)
+	var slot := _weighted_obstacle_slot(rng, pool)
+	if slot == OBSTACLE_TOY_BOX_SLOT and chest_too_close(at, chest_positions):
+		var safe := PackedStringArray()
+		for s in pool:
+			if s != OBSTACLE_TOY_BOX_SLOT:
+				safe.append(s)
+		if safe.is_empty():
+			return ""
+		slot = _weighted_obstacle_slot(rng, safe)
+	return slot
+
+
+static func _obstacle_rng_seed(level_seed: int, at: Vector2) -> int:
+	return ("qm-obs:%d:%d:%d" % [level_seed, roundi(at.x), roundi(at.y)]).hash()
+
+
+static func _weighted_obstacle_slot(rng: RandomNumberGenerator, pool: PackedStringArray) -> String:
+	var total := 0
+	for s in pool:
+		total += int(OBSTACLE_SLOT_WEIGHT.get(s, 1))
+	if total <= 0:
+		return pool[0]
+	var roll := rng.randi_range(0, total - 1)
+	for s in pool:
+		roll -= int(OBSTACLE_SLOT_WEIGHT.get(s, 1))
+		if roll < 0:
+			return s
+	return pool[pool.size() - 1]
+
+
+static func add_obstacle_visual(parent: Node2D, box: Vector2, preferred: String = "") -> String:
+	var slot := preferred if has_art(preferred) else first_slot(OBSTACLE_SLOTS)
 	if slot.is_empty():
 		add_placeholder(parent, box, Color(0.45, 0.35, 0.25))
 		return ""
