@@ -35,7 +35,7 @@ func bind() -> int:
 		return 0
 	var Candle := load("res://scripts/ui/decor_candle.gd")
 	var Curtain := load("res://scripts/ui/decor_curtain.gd")
-	for n in _hosts(skin.candle_group, [skin.candle_slot, skin.candle_flame_slot]):
+	for n in _hosts(skin.candle_group, [skin.candle_slot, skin.candle_flame_slot, "prop_candelabra"]):
 		Candle.attach_to(n, skin)
 		last_bound.append(n)
 	for n in _hosts(skin.curtain_group, [skin.curtain_slot]):

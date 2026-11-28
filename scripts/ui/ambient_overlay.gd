@@ -1,13 +1,18 @@
 extends Node2D
-## Per-stage atmosphere in FE overlay layers: drifting motes in the flashlight beam,
-## plus a cheap room layer (dust on 1–2, cobweb drift on 3, faint fog on 4–5).
+## Per-stage atmosphere in FE overlay layers: looping `vfx_motes` (HudSkin.mote_slot)
+## AnimatedSprite2D instances in the flashlight beam (manifest fps, per-instance
+## phase offset, low alpha, unlit), plus a cheap room layer (dust on 1–2, cobweb
+## drift on 3, faint fog on 4–5). Falls back to particles when the slot is missing.
 
 var skin: HudSkin
 var bus: Node
-var beam_motes: CPUParticles2D
+var beam_motes: Node2D
+var beam_particles: CPUParticles2D
 var room: CPUParticles2D
 var _flash: Node2D
 var _stage: int = 1
+var _mote_sprites: Array[AnimatedSprite2D] = []
+var _mote_drift: float = 0.0
 
 
 func _enter_tree() -> void:
@@ -40,11 +45,48 @@ func _on_stage(n: int) -> void:
 
 func _ensure_particles() -> void:
 	if beam_motes == null:
-		beam_motes = _make_particles("BeamMotes")
-		add_child(beam_motes)
+		_build_beam_motes()
 	if room == null:
 		room = _make_particles("RoomMotes")
 		add_child(room)
+
+
+func _mote_slot() -> String:
+	return skin.mote_slot if skin and skin.mote_slot != "" else "vfx_motes"
+
+
+func _build_beam_motes() -> void:
+	beam_motes = Node2D.new()
+	beam_motes.name = "BeamMotes"
+	add_child(beam_motes)
+	var slot := _mote_slot()
+	var fr := UiArt.frames(slot)
+	_mote_sprites.clear()
+	if fr:
+		var n: int = maxi(fr.get_frame_count(slot), 1)
+		var count := clampi(maxi(skin.mote_amount if skin else 4, 3) / 4, 3, 6)
+		for i in count:
+			var spr := AnimatedSprite2D.new()
+			spr.name = "Mote%d" % i
+			spr.sprite_frames = fr
+			spr.animation = slot
+			spr.offset = AnimLibrary.offset_for(slot)
+			spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			spr.modulate = Color(1.0, 0.95, 0.82, 0.42)
+			var mat := CanvasItemMaterial.new()
+			mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+			spr.material = mat
+			spr.play(slot)
+			if n > 0:
+				spr.set_frame_and_progress(i % n, 0.0)
+			# Spread along the beam (+x in flashlight space) and stagger in y.
+			spr.position = Vector2(28 + i * 44, ((i % 3) - 1) * 10)
+			beam_motes.add_child(spr)
+			_mote_sprites.append(spr)
+		return
+	# Missing sheet: keep the old particle stream so the beam is never empty.
+	beam_particles = _make_particles("BeamMoteParticles")
+	beam_motes.add_child(beam_particles)
 
 
 func _make_particles(nm: String) -> CPUParticles2D:
@@ -62,7 +104,8 @@ func _make_particles(nm: String) -> CPUParticles2D:
 	p.gravity = Vector2(0, 4)
 	p.initial_velocity_min = 6.0
 	p.initial_velocity_max = 18.0
-	var tex := UiArt.texture(skin.mote_slot) if skin else null
+	# Room / fallback particles stay small; never stamp a 64x64 mote sheet as one particle.
+	var tex := UiArt.texture("vfx_dust_mote")
 	if tex:
 		p.texture = tex
 	p.scale_amount_min = 0.4
@@ -79,15 +122,45 @@ func _hook_flashlight() -> void:
 		beam_motes.reparent(_flash)
 		beam_motes.position = Vector2(24, 0)
 		beam_motes.rotation = 0
-		beam_motes.emitting = true
-		beam_motes.amount = maxi(skin.mote_amount, 4)
-		beam_motes.lifetime = 1.6
-		beam_motes.direction = Vector2(1, 0)
-		beam_motes.spread = 16.0
-		beam_motes.initial_velocity_min = 18.0
-		beam_motes.initial_velocity_max = 46.0
-		beam_motes.gravity = Vector2(0, 8)
-		beam_motes.color = Color(1.0, 0.95, 0.8, 0.55)
+		if beam_particles:
+			beam_particles.emitting = true
+			beam_particles.amount = maxi(skin.mote_amount if skin else 4, 4)
+			beam_particles.lifetime = 1.6
+			beam_particles.direction = Vector2(1, 0)
+			beam_particles.spread = 16.0
+			beam_particles.initial_velocity_min = 18.0
+			beam_particles.initial_velocity_max = 46.0
+			beam_particles.gravity = Vector2(0, 8)
+			beam_particles.color = Color(1.0, 0.95, 0.8, 0.55)
+	_sync_beam_visibility()
+
+
+func _sync_beam_visibility() -> void:
+	if beam_motes == null:
+		return
+	var on := true
+	if _flash:
+		if _flash.has_method("is_on"):
+			on = bool(_flash.call("is_on"))
+		elif "enabled" in _flash:
+			on = bool(_flash.get("enabled"))
+		else:
+			on = _flash.visible
+	beam_motes.visible = on
+
+
+func _process(delta: float) -> void:
+	_sync_beam_visibility()
+	if _mote_sprites.is_empty() or not (beam_motes and beam_motes.visible):
+		return
+	_mote_drift += delta
+	for i in _mote_sprites.size():
+		var spr := _mote_sprites[i]
+		if not is_instance_valid(spr):
+			continue
+		# Slow drift along the beam; wrap so the sheet stays in the cone.
+		var x := 24.0 + fmod(28.0 + i * 44.0 + _mote_drift * 10.0, 180.0)
+		spr.position = Vector2(x, ((i % 3) - 1) * 10 + sin(_mote_drift * 1.4 + i) * 3.0)
 
 
 func _apply_stage(stage: int) -> void:
