@@ -257,7 +257,7 @@ A visual-only layer so Designer/FE can drop in frames and VFX without touching g
 
 ### States
 - **Boy** (derived each frame from physics / player FSM): `idle`, `walk`, `run`, `jump` (rise), `fall`, `land`, `climb`, `carry_idle`, `carry_walk`, `throw`, `hide`, `hurt`, `caught`. `pickup` is also published so the existing pickup clip keeps playing.
-- **Enemies** (derived from `Enemy.State`): `CALM` still → `idle`, moving/`RETURN` → `patrol`, `STARTLED` → `alert`, `CHASE` → `chase`, `SEARCH` → `search`, `STUNNED` → `stunned`, `REACH` → `reach_windup` then `reach_strike`, `RATTLE` → `rattle`, `RECOVER` → `recover`.
+- **Enemies** (derived from `Enemy.State`): `CALM` still → `idle`, moving → `patrol`, `RETURN` → `return`, `STARTLED` → `alert`, `CHASE` → `chase`, `SEARCH` → `search`, `STUNNED` → `stunned`, `REACH` → `reach_windup` then `reach_strike`, `RATTLE` → `rattle`, `RECOVER` → `recover`.
 
 ### Signals (on the player and on each enemy)
 - `anim_state_changed(old_state, new_state)` — fires when the derived state changes.
@@ -272,6 +272,21 @@ A visual-only layer so Designer/FE can drop in frames and VFX without touching g
 3. Edit `assets/anim_maps/player.tres` or `enemy.tres` (`AnimMap`) to point a state at a new SpriteFrames animation name (manifest slot). If that clip is missing, the layer falls back to the current placeholder (`boy_run` for walk, `boy_jump` for fall, `anim_calm` / `chase_slot()` / `anim_startle` / `anim_reach` / `anim_rattle` on enemies), so nothing breaks visually until the new strip exists.
 4. The boy's `hiding` flag is visual-only (set it to play `hide`); it does not change movement.
 5. Tests: `tests/test_anim_hooks.gd`. Call `sync_anim(delta)` to publish without a full physics frame.
+
+## Clip wiring (`be/clip-wiring`, uses Designer's #64 art)
+
+Everything goes through the #65 hooks and the `AnimMap` resources; slot names come from `ASSETS_MANIFEST.toml` only.
+
+| anim_state | Clip | Notes |
+|---|---|---|
+| boy `land` | `boy_land` (8f @12) | In `ANIM_SLOTS`. The hook state lasts `LAND_TIME` (0.15 s), the clip 0.67 s: while he stands still the clip finishes instead of cutting to idle; moving / jumping / any higher state cuts it. Landing again restarts it from frame 0. |
+| boy `caught` | `boy_death` (10f @10) | One-shot, holds the faded last frame under game over (`ONE_SHOT_SLOTS`: `_play_anim` never restarts a finished one-shot). Fallback `boy_hurt`. |
+| enemy `reach_strike` | `puppet_bite` (6f @12) | One-shot. The strike is a single frame before RECOVER (or CHASE if the hit was absorbed), so `_refresh_anim` lets the bite finish through those two states (`_bite_playing()`). Fallback: the `anim_reach` clip, else chase. |
+| enemy `return` (new) | `puppet_return` (8f @8, loops) | RETURN used to publish `patrol` (same as calm walking). It now publishes its own `return` state; calm patrol keeps `puppet_calm`. Fallback `anim_calm`. |
+
+Enemy slots are the `anim_bite` / `anim_return` exports (set in `puppet_hand.gd`; not in `DEF_FIELDS`); like `anim_reach` / `anim_rattle` they are only loaded when the manifest has the slot. A missing slot or texture never errors: the old clip plays. Maps: `assets/anim_maps/player.tres` (`caught` -> `boy_death`), `enemy.tres` (`reach_strike` -> `puppet_bite`, `return` -> `puppet_return`), mirrored in `AnimMap` defaults.
+
+Clips only: the #64 dust / motes / candle VFX are Front End's (`decor_fx`, `ambient_overlay`, `anim_juice`) and are not wired here. Tests: `tests/test_clip_wiring.gd`.
 
 ## Visible world rect (camera zoom)
 

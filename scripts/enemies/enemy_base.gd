@@ -78,6 +78,10 @@ const MOVE_FLOAT := &"float"
 ## Perch reach (walkers only). The catch lands reach_time after the reach starts if > 0, else
 ## on the anim_reach slot's manifest catch frame (hit_frame / fps), else REACH_FALLBACK_TIME.
 @export var anim_reach: String = ""
+## One-shot catch bite (anim_state reach_strike) and the slow give-up walk (RETURN). Optional:
+## empty or missing from the manifest = the old fallback clips (reach / chase / calm).
+@export var anim_bite: String = ""
+@export var anim_return: String = ""
 @export var reach_time: float = 0.0
 ## Boy's feet above our feet (px) we can still reach: > 0 overrides, else the anim_reach slot's
 ## manifest reach_height_px, else REACH_HEIGHT_FALLBACK (40: 2 tiles = 32 in, 3 tiles = 48 out).
@@ -302,8 +306,8 @@ func _play(slot: String) -> void:
 		return
 	if _spr.sprite_frames == null:
 		var slots: Array = []
-		for s in [anim_calm, anim_startle, chase_slot(), anim_reach, anim_rattle]:
-			if not s.is_empty() and ((s != anim_reach and s != anim_rattle) or AnimLibrary.has_slot(s)):   # reach art may not be merged yet
+		for s in [anim_calm, anim_startle, chase_slot(), anim_reach, anim_rattle, anim_bite, anim_return]:
+			if not s.is_empty() and ((s != anim_reach and s != anim_rattle and s != anim_bite and s != anim_return) or AnimLibrary.has_slot(s)):   # reach / bite / return art may not be merged yet
 				slots.append(s)
 		_spr.sprite_frames = AnimLibrary.frames_for(slots)
 		# Startle plays once and holds its last frame (frame count from the manifest via
@@ -314,6 +318,10 @@ func _play(slot: String) -> void:
 			_spr.sprite_frames.set_animation_loop(anim_reach, false)   # one reach, holds the grab
 		if not anim_rattle.is_empty() and _spr.sprite_frames.has_animation(anim_rattle):
 			_spr.sprite_frames.set_animation_loop(anim_rattle, true)
+		if not anim_bite.is_empty() and _spr.sprite_frames.has_animation(anim_bite):
+			_spr.sprite_frames.set_animation_loop(anim_bite, false)   # one bite, holds the clamp
+		if not anim_return.is_empty() and _spr.sprite_frames.has_animation(anim_return):
+			_spr.sprite_frames.set_animation_loop(anim_return, true)
 	if not _spr.sprite_frames.has_animation(slot):
 		return
 	if slot == anim_startle and _spr.animation == slot:
@@ -345,9 +353,15 @@ func _reach_is_strike() -> bool:
 	return state == State.REACH and _reach_total > 0.0 and _state_left <= 1e-4
 
 
+## True while the one-shot bite clip is still playing on the sprite.
+func _bite_playing() -> bool:
+	return _spr != null and not anim_bite.is_empty() and _spr.animation == anim_bite \
+			and _spr.is_playing() and _spr.sprite_frames != null and _spr.sprite_frames.has_animation(anim_bite)
+
+
 func _anim_fallback(s: StringName) -> String:
 	match s:
-		&"idle", &"patrol":
+		&"idle", &"patrol", &"return":
 			return anim_calm
 		&"alert", &"stunned":
 			return anim_startle
@@ -382,7 +396,7 @@ func _derive_anim_state() -> StringName:
 		State.REACH:
 			return &"reach_strike" if _reach_is_strike() else &"reach_windup"
 		State.RETURN:
-			return &"patrol"
+			return &"return"   # own state so calm patrol doesn't play the deflated give-up walk
 		State.CALM:
 			if absf(velocity.x) > AnimHook.MOVE_EPS or velocity.length() > AnimHook.MOVE_EPS:
 				return &"patrol"
@@ -414,9 +428,13 @@ func _refresh_anim(delta: float) -> void:
 			anim_hook.emit_event(&"reach_windup")
 		elif next == &"reach_strike":
 			anim_hook.emit_event(&"reach_strike")
-	var loco := next in [&"patrol", &"chase", &"search"]
+	var loco := next in [&"patrol", &"return", &"chase", &"search"]
 	anim_hook.track_footsteps(loco, delta)
 	var slot := anim_hook.resolved_animation(_spr.sprite_frames if _spr else null, _anim_fallback(next))
+	# The catch lands for one frame (reach_strike), then RECOVER (or CHASE if the hit was
+	# absorbed) takes over: let the one-shot bite finish before the next clip starts.
+	if _bite_playing() and next in [&"recover", &"chase"]:
+		slot = anim_bite
 	# Only switch when the resolved clip changes — _play() restarts non-startle loops.
 	if not slot.is_empty() and (_spr == null or _spr.animation != slot):
 		_play(slot)
@@ -580,7 +598,10 @@ func _set_state(s: State) -> void:
 		_rattle_unreach = 0.0
 		_rattle_resume_left = 0.0
 	state = s
+	var hold_bite := _bite_playing() and s in [State.RECOVER, State.CHASE]   # let the bite finish
 	match s:
+		_ when hold_bite:
+			pass
 		State.CALM, State.RETURN:
 			_play(anim_calm)
 		State.STARTLED, State.STUNNED:
