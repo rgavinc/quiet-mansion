@@ -194,3 +194,11 @@ Gavin's rule: the art should look Dead Cells quality, and a human artist must be
 - **Variety per stage:** its own tileset and palette; 3+ parallax layers; 3+ room themes (e.g. foyer, kitchen, library, nursery, attic, cellar); 15+ distinct decor props; no two adjacent rooms identical on 3 sampled seeds.
 - **QA check:** side-by-side screenshots of every stage on 3 seeds against the approved stage 1 mockup, plus a recorded 2-minute stage 1 play.
 - **Process:** Designer's stage 1 mockup gets Gavin's approval before mass production. All AI art stays labeled, templates kept, watermark stays.
+
+## Rulings, Nov 28 (from the QA baseline at c460e16)
+- **Sight:** rays go to the boy's chest and head, and he's seen if either is clear. One-tile furniture doesn't hide him; tall cover or a hiding spot does. Target stays 30–50% escape for each tactic.
+- **Chase start:** walker sight is capped at 240px so chases start on screen or at its edge. Pursuit from farther away (noise) gets a screen-edge cue, either a sound or an eye glint.
+- **Reach telegraph:** a restarted reach replays its full visible wind-up, and every catch needs at least 0.5s of readable wind-up.
+- **Art priority:** boy clips first (walk, caught, shaken-off; jump, throw and hurt at 6+ frames), then the puppets' stunned and patrol clips, then the marionette.
+- **Darkness:** stages 4–5 get an ambient light floor so room shapes read outside the beam. Dark, never black.
+- **Life:** doors, clocks, candles and curtains animate. An idle shot must not be still.
