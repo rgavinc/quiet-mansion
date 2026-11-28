@@ -699,11 +699,11 @@ func test_stage1_pickup_sprites() -> String:
 						return "obstacle size changed: %s" % (n as WorldObject).size
 					if not is_equal_approx((n as WorldObject).touch_radius, 12.0):
 						return "obstacle touch_radius changed: %s" % (n as WorldObject).touch_radius
-				var slot := PropVisual.first_slot(PropVisual.OBSTACLE_SLOTS)
-				if slot != "" and PropVisual.has_rect_placeholder(n):
+				var any_slot := PropVisual.first_slot(PropVisual.OBSTACLE_SLOTS)
+				if any_slot != "" and PropVisual.has_rect_placeholder(n):
 					return "seed %d obstacle still uses a ColorRect placeholder" % seed_value
-				if slot != "" and not _has_anim(n, slot):
-					return "seed %d obstacle missing %s sprite" % [seed_value, slot]
+				if any_slot != "" and not _has_any_anim(n, PropVisual.OBSTACLE_SLOTS):
+					return "seed %d obstacle missing a floor-junk sprite" % seed_value
 		w.free()
 		LevelNav.current = null
 	if found_gold == 0:
@@ -716,6 +716,13 @@ func test_stage1_pickup_sprites() -> String:
 func _has_anim(n: Node, slot: String) -> bool:
 	for c in n.get_children():
 		if c is AnimatedSprite2D and (c as AnimatedSprite2D).animation == slot:
+			return true
+	return false
+
+
+func _has_any_anim(n: Node, slots: PackedStringArray) -> bool:
+	for s in slots:
+		if _has_anim(n, s):
 			return true
 	return false
 

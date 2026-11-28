@@ -876,10 +876,15 @@ static func build(layout: Variant, world: Node) -> Dictionary:
 
 	FurnitureSkin.paint(level, L, furn_rects)   # sprite per piece from the manifest; flat rect if no slot
 
+	var chest_at := PackedVector2Array()
+	for c in L.chests:
+		chest_at.append(c.pos as Vector2)
 	var props_root := _child(world, "Obstacles", level)
 	for p in L.props:
 		var ob: Node2D = load("res://scripts/world/vase.gd" if p.type == "vase" else "res://scripts/world/obstacle.gd").new()
 		ob.position = p.pos + Vector2(0, -10)   # WorldObject draws centred
+		if p.type == "obstacle":
+			ob.set("art_slot", PropVisual.pick_obstacle_slot(int(L.get("seed", 0)), ob.position, chest_at))
 		props_root.add_child(ob)
 	for g in L.gold:
 		var gp := Node2D.new()
