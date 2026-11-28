@@ -60,7 +60,10 @@ signal shaken_off(dir: float)
 var _was_grounded: bool = true
 
 const ANIM_SLOTS := ["boy_idle", "boy_run", "boy_jump", "boy_pickup", "boy_carry",
-		"boy_throw", "boy_climb_stairs", "boy_hurt"]
+		"boy_throw", "boy_climb_stairs", "boy_hurt", "boy_land", "boy_death"]
+## One-shot clips: play once and hold the last frame (land settle, death ghost). _play_anim
+## never restarts them once they've finished; a missing slot still falls back (_anim_fallback).
+const ONE_SHOT_SLOTS := ["boy_land", "boy_death"]
 
 
 func _ready() -> void:
@@ -389,7 +392,7 @@ func sync_anim(delta: float) -> void:
 
 func _play_anim(slot: String) -> void:
 	if _anim and _anim.sprite_frames and _anim.sprite_frames.has_animation(slot):
-		if _anim.animation != slot or not _anim.is_playing():
+		if _anim.animation != slot or (not _anim.is_playing() and not slot in ONE_SHOT_SLOTS):
 			_anim.play(slot)
 		_anim.offset = AnimLibrary.offset_for(slot)
 
@@ -427,6 +430,11 @@ func _anim_fallback(s: StringName) -> String:
 			return "boy_idle"  # idle, carry_idle, hide, land
 
 
+func _land_clip_playing() -> bool:
+	return _anim != null and _anim.animation == &"boy_land" and _anim.is_playing() \
+			and _anim.sprite_frames != null and _anim.sprite_frames.has_animation(&"boy_land")
+
+
 func _derive_anim_state() -> StringName:
 	if _is_caught():
 		return &"caught"
@@ -457,6 +465,7 @@ func _update_anim(delta: float) -> void:
 	_hurt_anim_left = maxf(_hurt_anim_left - delta, 0.0)
 	_land_anim_left = maxf(_land_anim_left - delta, 0.0)
 	var next := _derive_anim_state()
+	var prev_state := anim_hook.anim_state
 	anim_hook.set_motion(velocity, maxf(move_speed(), 1.0), facing)
 	anim_hook.set_state(next)
 	var loco := next in [&"walk", &"run", &"carry_walk"]
@@ -469,6 +478,14 @@ func _update_anim(delta: float) -> void:
 		_anim.flip_h = dx < 0.0
 		anim_hook.facing = -1 if dx < 0.0 else 1
 	var slot := anim_hook.resolved_animation(_anim.sprite_frames, _anim_fallback(next))
+	if next != prev_state and slot in ONE_SHOT_SLOTS and _anim.sprite_frames != null \
+			and _anim.sprite_frames.has_animation(slot):
+		_anim.stop()       # entering the state: a one-shot (even a finished one) starts at frame 0
+		_anim.play(slot)
+	# The land state is a short hook window (LAND_TIME) but the clip is 8 frames: while he stands
+	# still, let it finish its settle instead of cutting to idle. Moving / jumping / etc. cut it.
+	if _land_clip_playing() and next in [&"idle", &"carry_idle"]:
+		slot = "boy_land"
 	_play_anim(slot)
 	# Placeholder jump strip is one anim with rise / apex / fall frames.
 	if slot == "boy_jump" and side_scroll and not _grounded():

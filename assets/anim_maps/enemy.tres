@@ -12,7 +12,8 @@ names = {
 "search": "search",
 "stunned": "stunned",
 "reach_windup": "reach_windup",
-"reach_strike": "reach_strike",
+"reach_strike": "puppet_bite",
+"return": "puppet_return",
 "rattle": "rattle",
 "recover": "recover"
 }

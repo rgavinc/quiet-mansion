@@ -27,7 +27,7 @@ const PLAYER_DEFAULTS := {
 	"throw": "boy_throw",
 	"hide": "boy_hide",
 	"hurt": "boy_hurt",
-	"caught": "boy_caught",
+	"caught": "boy_death",
 	"pickup": "boy_pickup",
 }
 
@@ -41,7 +41,8 @@ const ENEMY_DEFAULTS := {
 	"search": "search",
 	"stunned": "stunned",
 	"reach_windup": "reach_windup",
-	"reach_strike": "reach_strike",
+	"reach_strike": "puppet_bite",
+	"return": "puppet_return",
 	"rattle": "rattle",
 	"recover": "recover",
 }

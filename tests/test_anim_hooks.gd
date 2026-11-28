@@ -276,8 +276,8 @@ func test_enemy_states() -> String:
 	if e.anim_hook.anim_state != &"recover":
 		return "RECOVER should be recover, got %s" % e.anim_hook.anim_state
 	e._set_state(e.State.RETURN)
-	if e.anim_hook.anim_state != &"patrol":
-		return "RETURN should map to patrol, got %s" % e.anim_hook.anim_state
+	if e.anim_hook.anim_state != &"return":
+		return "RETURN should be its own return state (puppet_return), got %s" % e.anim_hook.anim_state
 	# Placeholder art: search/recover still play the chase (or startle) slot, never crash.
 	return ""
 
