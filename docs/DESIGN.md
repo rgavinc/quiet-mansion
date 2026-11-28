@@ -116,9 +116,9 @@ Single tiles (rows 0–1; indices unchanged from the 8-column atlas):
 | 4 | ceiling_trim | 12 | wallpaper_teal | 20 | door_post_right |
 | 5 | ceiling_trim_hook | 13 | wainscot_rail | 21 | door_head_side |
 | 6 | slab_end_left | 14 | wainscot_panel | 22 | door_head_mid |
-| 7 | slab_end_right | 15 | wainscot_skirting | 23 | empty |
+| 7 | slab_end_right | 15 | wainscot_skirting | 23 | window_arch_top |
 
-Indices 24–41 are `empty`. Rows 2–14 hold the **stair block**: one 21×13-tile picture of a whole stair rising to the **right**, laid out exactly as it is placed in the level (block row 3 = the upper floor's slab row; block top 3 rows = upper band rows 6–8; block bottom edge = lower floor surface). It is cut into five separate pieces so the generator can place them (names are `<piece>_r<row>_c<col>`, row/col within the piece; every other tile in the block is `empty`):
+`window_arch_mid` is index 24. Indices 25–41 are `empty`. `window_arch_top` / `window_arch_mid` are a 1-tile-wide arched window (16×16) for wallpaper band rows 1–5: place `window_arch_top` on the top row of the opening and repeat `window_arch_mid` below. Glass is transparent so `bg_stage1_far` / `bg_stage1_mid` read through; the stone frame, iron mullions, gilt keystone and the 2 px sill at the bottom of mid are opaque. The lowest mid sits on the chair rail. Non-collision walls only (Lead places them). Preview: `docs/previews/window_arch_4x.png`. Rows 2–14 hold the **stair block**: one 21×13-tile picture of a whole stair rising to the **right**, laid out exactly as it is placed in the level (block row 3 = the upper floor's slab row; block top 3 rows = upper band rows 6–8; block bottom edge = lower floor surface). It is cut into five separate pieces so the generator can place them (names are `<piece>_r<row>_c<col>`, row/col within the piece; every other tile in the block is `empty`):
 
 | Piece | `[col, row, w, h]` (atlas) | Indices | Placement (stair x = leftmost tile of the whole stair, rising right) |
 |---|---|---|---|
