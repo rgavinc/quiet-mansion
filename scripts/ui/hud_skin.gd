@@ -122,7 +122,7 @@ const DEFAULT_PATH := "res://assets/ui/hud_skin.tres"
 
 @export_group("Ambient overlay")
 @export var mote_amount: int = 16
-@export var mote_slot: String = "vfx_dust_mote"
+@export var mote_slot: String = "vfx_motes"
 @export var ambient_tint_alpha: float = 0.1
 @export var stage_dust_color: Color = Color(0.85, 0.78, 0.62, 0.22)
 @export var stage_cobweb_color: Color = Color(0.78, 0.82, 0.86, 0.2)
@@ -157,12 +157,15 @@ const DEFAULT_PATH := "res://assets/ui/hud_skin.tres"
 
 @export_group("Decor & shatter")
 @export var candle_slot: String = "decor_candle"
-@export var candle_flame_slot: String = "decor_candle_flame"
+@export var candle_flame_slot: String = "vfx_candle_flicker"
 @export var curtain_slot: String = "decor_curtain"
 @export var candle_light_energy: float = 0.7
 ## Lead places props; FE attaches flicker/sway to these groups (see decor_fx.gd).
 @export var candle_group: StringName = &"fe_candle"
 @export var curtain_group: StringName = &"fe_curtain"
+## #64 landing / footstep dust overlays. Empty or a missing slot falls back to a puff.
+@export var dust_step_slot: String = "vfx_dust_step"
+@export var dust_land_slot: String = "vfx_dust_land"
 @export var shatter_slot: String = "vase_gold_burst"
 @export var shatter_lifetime: float = 0.55
 

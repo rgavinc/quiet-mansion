@@ -110,7 +110,7 @@ Enemy type id for ring colours comes from `get_type_id()`, then a `type_id` prop
 
 # Juice pass (FE, Nov 20)
 
-Tunables live in `hud_skin.gd`. Art is manifest-only (`flashlight_cone`, `vfx_dust_mote`, `decor_candle`, `decor_candle_flame`, `decor_curtain`; shatter reuses `vase_gold_burst`).
+Tunables live in `hud_skin.gd`. Art is manifest-only (`flashlight_cone`, `vfx_motes`, `vfx_dust_step`, `vfx_dust_land`, `vfx_candle_flicker`, `decor_candle`, `decor_curtain`; shatter reuses `vase_gold_burst`). Missing slots fall back (particles / no flame sprite).
 
 | Piece | Script | Notes |
 |---|---|---|
@@ -118,10 +118,10 @@ Tunables live in `hud_skin.gd`. Art is manifest-only (`flashlight_cone`, `vfx_du
 | Hit feedback | `hit_feedback.gd` + `CameraRig.shake` | On a lost heart: red vignette flash, clamped camera shake in **screen pixels** (zoom-agnostic; `Camera2D.offset` stays 0), heart shatter bits on the HUD. |
 | HUD motion | `health_gold_hud.gd`, `owned_items_strip.gd` | Gold label counts up ( `gold_text()` is the committed total ), coin pop, last heart pulses, new item tiles bounce, spent pips flash. |
 | Chase atmosphere | `chase_atmosphere.gd` | Dark vignette tightens while `report_chase` is live; clears when the chase ends. |
-| Ambient overlay | `ambient_overlay.gd` | Dust motes in the flashlight beam (world space); room layer is dust (stages 1–2), cobweb drift (3), faint fog (4–5) emitted in level bounds. Screen-space tints stay on CanvasLayers. |
+| Ambient overlay | `ambient_overlay.gd` | `vfx_motes` (`HudSkin.mote_slot`) looping AnimatedSprite2D instances in the flashlight beam at the manifest fps, unlit / additive, low alpha, per-instance start-frame offset. Falls back to particles if the slot is missing. Room layer is still dust (stages 1–2), cobweb drift (3), faint fog (4–5) in level bounds. Screen-space tints stay on CanvasLayers. |
 | Transitions | `screen_transition.gd` | Fade-in from black on `stage_started`; brief fade when shop / game over / win open. Shop `OffersPanel` slides in. Stage swap is not delayed. |
 | Pause | `pause_screen.gd` | Esc / `ui_cancel`: dims, shows seed, Resume + New run, frees the mouse, pauses the tree, keyboard/pad focusable. Ignored while a UiScreen is open. |
 | Flashlight shadows | `flashlight.gd`, `light_occluders.gd` | Soft cone texture + `shadow_enabled` (PCF5). FE walks the built level's Geometry / LowFurniture / Rails collision boxes and attaches `LightOccluder2D` — no generator edits. Capped at 80 occluders. |
 | Vase shatter | `vase_shatter_fx.gd` | Listens to `NoiseBus.noise` when `Item.is_vase(source)`. `WorldObject.break_apart()` has no `broke` signal; emitting one after `broken = true` (before `queue_free`, with the world position) would be the cleaner BE hook, and would also cover non-vase breakables. |
-| Anim hooks | `anim_juice.gd` | Listens to the boy's and puppets' `anim_event` / `anim_state_changed` (#65) with `has_signal` guards. `footstep` / `land` / `throw_release` spawn world-space dust; `land` / `hit` / `caught` shake in screen pixels; `hit` also retriggers the hit flash. |
-| Candle / curtain FX | `decor_candle.gd`, `decor_curtain.gd`, `decor_fx.gd` | Effect pieces only. `decor_fx.gd` attaches flicker-light + flame wobble to nodes in group `fe_candle`, and a sway shader to group `fe_curtain` (or a matching `art_slot` / `slot`). **Lead places the props** (candelabra, curtains, portraits, etc.) in the room-theme pass — FE does not sprinkle decor. |
+| Anim hooks | `anim_juice.gd` | Listens to the boy's and puppets' `anim_event` / `anim_state_changed` (#65) with `has_signal` guards. `footstep` / `throw_release` spawn `vfx_dust_step`, `land` spawns `vfx_dust_land` (AnimatedSprite2D, manifest fps, play once at the feet, then free). Missing slots fall back to a short particle puff. `land` / `hit` / `caught` shake in screen pixels; `hit` also retriggers the hit flash. |
+| Candle / curtain FX | `decor_candle.gd`, `decor_curtain.gd`, `decor_fx.gd` | Effect pieces only. `decor_fx.gd` attaches to `fe_candle` / `fe_curtain` (or a matching `art_slot` / `slot`, including `prop_candelabra`). Candles get an unlit `vfx_candle_flicker` overlay (`HudSkin.candle_flame_slot`) at each wick, looping at the manifest fps with a per-flame start-frame offset, plus a PointLight2D; missing slot → no crash, light still attaches. Curtain sway is still a shader (`decor_curtain` is a 1-frame slot). **Lead places the props** — FE does not sprinkle decor. |
