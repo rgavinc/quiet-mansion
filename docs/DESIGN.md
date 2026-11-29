@@ -208,7 +208,7 @@ New strips `boy_walk`, `boy_caught`, `boy_shaken_off`, `puppet_stunned`, `puppet
 | Slot | Suggested hook |
 |---|---|
 | `boy_walk` | Add to `PlayerController.ANIM_SLOTS`; the `walk` state already maps to it (falls back to `boy_run` today). |
-| `boy_caught` | Add to `ANIM_SLOTS`; the `caught` state already maps to it (falls back to `boy_hurt` today). Play once and hold 7, On a heart-only catch go back to normal recovery; on the run-ending catch play `boy_death` next (PD: caught 0.67s + death 1.0s + fade ≤ 2s). |
+| `boy_caught` | Add to `ANIM_SLOTS`; the `caught` state already maps to it (falls back to `boy_hurt` today). Play once and hold 7. On a heart-only catch go back to normal recovery; on the run-ending catch play `boy_death` next (PD: caught 0.67s + death 1.0s + fade ≤ 2s). |
 | `boy_shaken_off` | Proposed name. Needs an anim state (e.g. `shaken_off` → `boy_shaken_off` in `player.tres`) entered on `shaken_off(dir)`; play once, hold 6 while airborne, `boy_land` on touchdown. |
 | `boy_jump` | Optional: show 4–5 looping on a long fall and 6 just before touchdown instead of holding 3. |
 | `puppet_stunned` | Enemy `stunned` state (falls back to `puppet_startle`'s hold today), e.g. an `anim_stunned` slot on the walker. |
