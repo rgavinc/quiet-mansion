@@ -420,6 +420,18 @@ func report_chase(enemy: Node2D, is_chasing: bool) -> void:
 	chase_changed.emit(enemy, is_chasing)
 
 
+## Edge cue (BE, PD fairness ruling 2): a noise started a pursuit from off screen. `direction` is
+## the world-space unit vector from the boy to the enemy (the edge it will come in from). FE hooks
+## this for a sound or an eye glint; BE emits it from Enemy.offscreen_approach.
+signal offscreen_approach(enemy: Node2D, direction: Vector2)
+
+
+func report_offscreen_approach(enemy: Node2D, direction: Vector2) -> void:
+	if enemy == null or not is_instance_valid(enemy):
+		return
+	offscreen_approach.emit(enemy, direction)
+
+
 func report_chase_memory(enemy: Node2D, ratio: float) -> void:
 	if enemy == null or not is_instance_valid(enemy):
 		return

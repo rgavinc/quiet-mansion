@@ -12,7 +12,7 @@ extends RefCounted
 ##    flat-floor chase actually moves, gap holds, stair climb ends with feet on the upper floor
 ##  - Perch (PRODUCT.md "Perching has risk"): a walker under a boy on 1- or 2-tile furniture
 ##    catches him after the ~0.6 s reach, never instantly; a hop off at 0.5 s escapes; a hop in
-##    place doesn't reset the reach; 3 tiles is out of reach; landing on furniture creaks (noise
+##    place restarts the full wind-up (>= 0.5 s); 3 tiles is out of reach; landing on furniture creaks (noise
 ##    radius x noise_mult), landing on a floor doesn't, and the creak wakes a calm walker below
 
 var _holder: Node2D
@@ -39,7 +39,7 @@ func run_async(tree: SceneTree) -> Dictionary:
 		["perch_2_tile_caught_after_reach_centred_boy", _perch_catch.bind(2, 0.0)],
 		["perch_1_tile_hop_off_at_0_5s_escapes", _perch_hop_off.bind(1)],
 		["perch_2_tile_hop_off_at_0_5s_escapes", _perch_hop_off.bind(2)],
-		["perch_hop_in_place_does_not_reset_reach", _perch_hop_in_place],
+		["perch_hop_in_place_replays_full_windup_not_a_quick_catch", _perch_hop_in_place],
 		["face_chasing_left_flips_right_does_not", _face_chase],
 		["face_no_flicker_at_vx_zero_reach_faces_boy", _face_reach_still],
 		["face_flip_keeps_art_pivot_on_feet", _face_flip_feet],
@@ -546,8 +546,9 @@ func _perch_hop_off(tree: SceneTree, h_tiles: int) -> Variant:
 	return ""
 
 
-## A hop straight up at 0.5 s and back down onto the same perch resumes the reach: caught
-## within ~0.2 s of landing, not a fresh 0.6 s later.
+## A hop straight up at 0.5 s and back down onto the same perch RESTARTS the reach (PD fairness
+## ruling 3): a fresh reach_started, and the catch lands >= 0.5 s after it (never the 0.03 s of the
+## old resume), with the walker back in reach_windup the whole time.
 func _perch_hop_in_place(tree: SceneTree) -> Variant:
 	var furn := _furniture(2)
 	var p := _perch_boy(Vector2(PERCH_X, PERCH_FLOOR - 32))
@@ -555,23 +556,24 @@ func _perch_hop_in_place(tree: SceneTree) -> Variant:
 	var hp := PlayerStats.health
 	var e := _under_walker(furn)
 	var w := _watch(e)
+	var starts: Array = []
+	e.reach_started.connect(func() -> void: starts.append(w.frame))
 	var f := 0
 	while w.started < 0 and f < 30:
 		w.frame = f; await tree.physics_frame; f += 1
 	for i in 30:
 		w.frame = f; await tree.physics_frame; f += 1
 	p.jump()
-	var landed := -1
 	var airborne := false
-	for i in 120:
+	for i in 180:
 		w.frame = f; await tree.physics_frame; f += 1
 		if not p.is_on_floor(): airborne = true
-		if airborne and landed < 0 and p.is_on_floor(): landed = f
 		if PlayerStats.health < hp:
-			if landed < 0: return "hit in mid-air (frame %d)" % f
-			var after := (f - landed) / float(Engine.physics_ticks_per_second)
-			return "" if after <= 0.2 else "reach restarted: caught %.2fs after landing back" % after
-	return "never caught after hopping in place (airborne %s, landed %d, ended %s)" % [airborne, landed, w.ended]
+			if not airborne: return "hit in mid-air (frame %d)" % f
+			if starts.size() < 2: return "no restarted reach (starts %s)" % [starts]
+			var after := (f - 1 - int(starts[-1])) / float(Engine.physics_ticks_per_second)
+			return "" if after >= 0.5 - 1.5 / Engine.physics_ticks_per_second else "caught %.2fs after the restarted reach began" % after
+	return "never caught after hopping in place (airborne %s, starts %s, ended %s)" % [airborne, starts, w.ended]
 
 
 ## 3 tiles up (48px) is out of reach: no reach, no hit, for 2 s with the walker right under.
