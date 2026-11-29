@@ -31,7 +31,7 @@ Style: Dead Cells / fancy modern SNES — full-color creepy, flashlight as brigh
 | boy_hurt | art/characters/boy_hurt.png | 64² | 6f @15fps (0.4 s = the controller's hurt timer), pivot [32, 63]: hit squash (light warm flash), knock-back (red tint), recoil overshoot, stagger catch, recover, settle |
 | boy_death | art/characters/boy_death.png | 64² | 10f @10fps, no loop, pivot [32, 63]: solid hit squash, stumble back, knees buckle, fall, floor-impact squash, limp, still, then a faded ghost on the last frame only (no motion smear). Needs FE wiring |
 | boy_walk | art/characters/boy_walk.png | 64² | 8f @10fps loop, pivot [32, 63]: cautious two-step walk, flashlight held out ahead with a small counter-swing, ~1 px bob, glance back on 5–6; contacts on 0 and 4. **Needs wiring** (`walk` state; `ANIM_SLOTS`) |
-| boy_caught | art/characters/boy_caught.png | 64² | 8f @10fps, no loop, hold 7, pivot [32, 63]: seized jolt, yanked back, hauled onto his toes, struggles forward, yanked back harder, squirm, terrified freeze, tremble hold. Grip comes from behind him; no puppet baked in. **Needs wiring** (`caught` state; `ANIM_SLOTS`) |
+| boy_caught | art/characters/boy_caught.png | 64² | 8f @12fps (0.67s), no loop, hold 7, pivot [32, 63]: seized jolt, yanked back, hauled onto his toes, struggles forward, yanked back harder, squirm, terrified freeze, tremble hold. Grip comes from behind him; no puppet baked in. **Needs wiring** (`caught` state; `ANIM_SLOTS`) |
 | boy_shaken_off | art/characters/boy_shaken_off.png | 64² | 7f @12fps, no loop, hold 6 until touchdown, pivot [32, 63]: perch jolts (knees buckle), wobble back on one foot, kicked off (pitched forward), airborne flail ×3, brace for the floor, then `boy_land`. Faces the push direction. **Slot name proposed** (no `shaken_off` anim state yet); **needs wiring** on `shaken_off` |
 | puppet_calm | art/characters/puppet_calm.png | 64² | 6f @8fps loop, pivot [32, 63]: calm float, finger lag, blink |
 | puppet_startle | art/characters/puppet_startle.png | 64² | 7f @14fps, pivot [32, 63]: hero startle: anticipation, flash+smear impact, scream mouth ~½ face height with red inner mouth + big teeth readable at 1×, red glint; hold frame 6 |
@@ -208,7 +208,7 @@ New strips `boy_walk`, `boy_caught`, `boy_shaken_off`, `puppet_stunned`, `puppet
 | Slot | Suggested hook |
 |---|---|
 | `boy_walk` | Add to `PlayerController.ANIM_SLOTS`; the `walk` state already maps to it (falls back to `boy_run` today). |
-| `boy_caught` | Add to `ANIM_SLOTS`; the `caught` state already maps to it (falls back to `boy_hurt` today). Play once and hold 7, then `boy_death` on the game-over beat (or skip `boy_death` — BE's call). |
+| `boy_caught` | Add to `ANIM_SLOTS`; the `caught` state already maps to it (falls back to `boy_hurt` today). Play once and hold 7, On a heart-only catch go back to normal recovery; on the run-ending catch play `boy_death` next (PD: caught 0.67s + death 1.0s + fade ≤ 2s). |
 | `boy_shaken_off` | Proposed name. Needs an anim state (e.g. `shaken_off` → `boy_shaken_off` in `player.tres`) entered on `shaken_off(dir)`; play once, hold 6 while airborne, `boy_land` on touchdown. |
 | `boy_jump` | Optional: show 4–5 looping on a long fall and 6 just before touchdown instead of holding 3. |
 | `puppet_stunned` | Enemy `stunned` state (falls back to `puppet_startle`'s hold today), e.g. an `anim_stunned` slot on the walker. |

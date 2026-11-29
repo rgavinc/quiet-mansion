@@ -189,10 +189,10 @@ slot = "boy_caught"
 status = "ai"
 frame_size = [64, 64]
 frames = 8
-fps = 10
+fps = 12
 loop = false
 pivot = [32, 63]
-notes = "64x64 boy CAUGHT (grabbed by a puppet), 8f @10fps (0.8 s), play once and hold frame 7, pivot [32, 63], feet on the floor every frame (toes only on 2): 0 SEIZED jolt (squash, eyes wide, hair spikes up, flashlight jerks up), 1 yanked back (big lean back, front foot drags, arms reach forward), 2 hauled up onto his toes (arms flail up, beam sweeps the ceiling), 3 struggles forward (leans in, both hands clawing ahead, teeth gritted), 4 yanked back harder (flashlight swings down, back foot skids), 5 squirm (knees bend, back hand pushes at the grip behind him), 6 terrified freeze (shrinks back, hands up to the chest, sweat), 7 hold: a 1 px tremble off 6. The grip comes from BEHIND him (he is pulled toward his back), so face him away from the grabbing puppet. No puppet is baked in. Plays on the caught state (health 0) before / instead of boy_death; pair with puppet_bite on the puppet. No motion smear."
+notes = "64x64 boy CAUGHT (grabbed by a puppet), 8f @12fps (0.67 s, fits the <2 s caught+death+fade budget), play once and hold frame 7, pivot [32, 63], feet on the floor every frame (toes only on 2): 0 SEIZED jolt (squash, eyes wide, hair spikes up, flashlight jerks up), 1 yanked back (big lean back, front foot drags, arms reach forward), 2 hauled up onto his toes (arms flail up, beam sweeps the ceiling), 3 struggles forward (leans in, both hands clawing ahead, teeth gritted), 4 yanked back harder (flashlight swings down, back foot skids), 5 squirm (knees bend, back hand pushes at the grip behind him), 6 terrified freeze (shrinks back, hands up to the chest, sweat), 7 hold: a 1 px tremble off 6. The grip comes from BEHIND him (he is pulled toward his back), so face him away from the grabbing puppet. No puppet is baked in. Plays on the caught state (health 0) before / instead of boy_death; pair with puppet_bite on the puppet. No motion smear."
 
 [[asset]]
 path = "assets/art/characters/boy_shaken_off.png"
