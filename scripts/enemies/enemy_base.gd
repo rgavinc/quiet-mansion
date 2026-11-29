@@ -29,6 +29,11 @@ signal rattle_ended(shaken: bool)
 ## Animation-state layer (visual only). FE/Designer hook frames and VFX here.
 signal anim_state_changed(old_state: StringName, new_state: StringName)
 signal anim_event(event: StringName)
+## Edge cue (PD fairness ruling 2): a NOISE started / renewed a pursuit while this enemy is off
+## screen, so the boy never saw it coming. `direction` = unit vector from the boy to the enemy
+## (world space; the screen edge it will come in from). FE hooks it for a sound or an eye glint.
+## Also published as anim_event(&"offscreen_approach") and FESignals.offscreen_approach(enemy, dir).
+signal offscreen_approach(direction: Vector2)
 
 const MOVE_WALK := &"walk"
 const MOVE_FLOAT := &"float"
@@ -44,7 +49,9 @@ const MOVE_FLOAT := &"float"
 @export var climb_speed: float = 80.0        # along a stair
 @export var hear_radius: float = 160.0       # legacy GameState.noise_made path only
 @export var hearing_mult: float = 1.0        # scales NoiseBus radius for this enemy
-@export var sight_range: float = 560.0
+## Sight range (px). PD fairness ruling: a chase starts on screen or at its edge (visible
+## half-width at 3x ~213 px), so sight is clamped to SIGHT_RANGE_CAP whatever this says.
+@export var sight_range: float = 240.0
 @export var memory_time: float = 3.0         # s of lost sight before giving up (at give_up_distance)
 ## PRODUCT.md: the gauge drains faster the farther the boy is, softened so no distance stalls it.
 ## Drain rate while searching = (1 / memory_time) * clamp(distance / give_up_distance,
@@ -102,14 +109,22 @@ const MOVE_FLOAT := &"float"
 ## meet its edge (the body stops ~14 px out; collision unchanged).
 @export var rattle_claw_px: float = 12.0
 
+## Hard cap on how far any enemy sees the boy (PD fairness ruling 2).
+const SIGHT_RANGE_CAP := 240.0
+## Sight rays (ruling 1): one to the boy's chest (middle of his collider), one to his head (just
+## under the top of it), from the enemy's head. He is seen if EITHER is clear.
+const SIGHT_HEAD_INSET := 2.0
+## Minimum readable reach wind-up (s) before a perch catch may land (ruling 3), including a
+## reach restarted by the 1 s resume rule: every REACH replays its full wind-up from 0.
+const REACH_MIN_WINDUP := 0.5
+## Repeated noises inside this many seconds raise one edge cue, not one each.
+const OFFSCREEN_CUE_GAP := 1.5
 const STARTLE_FALLBACK_TIME := 0.5   # startle slot missing / no frames / no fps
 const REACH_FALLBACK_TIME := 0.6     # PD: a clear ~0.6 s reach when there's no reach anim
 const REACH_HEIGHT_FALLBACK := 40.0  # PD: 8 px margin over 2 tiles (32) and under 3 (48)
 const STEP_MAX_PX := 32.0   # a landing step is 1-2 tiles; 3+ tops are never a landing
 ## Boy's feet at least this far above ours (and standing) = perched, not on our floor.
 const PERCH_MIN_PX := 8.0
-## A cancelled reach resumes (not restarts) if he's back in reach within this many seconds.
-const REACH_RESUME_TIME := 1.0
 ## Sprite facing: walk art faces right (manifest: "flip_h for left"). Below the velocity deadzone the
 ## walker keeps its facing, or turns to the boy while it is hunting / reaching (no flicker at vx ~ 0).
 const FACE_VEL_DEADZONE := 8.0
@@ -195,10 +210,10 @@ var ledge_stopped: bool = false
 var reach_progress: float = 0.0
 var _reach_total: float = 0.0
 var _reach_landing: bool = false
-var _reach_saved: float = 0.0
+var _reach_elapsed: float = 0.0   # s since THIS wind-up started (every reach, restarts included)
+var _offscreen_cue_t: float = -999.0   # engine time (s) of the last edge cue
 ## He was last standing perched above us and hasn't stood anywhere since (hop off / in place).
 var _boy_off_perch: bool = false
-var _reach_resume_left: float = 0.0
 var _face_hold: float = 0.0
 # rattle
 var _rattle_shaken: bool = false
@@ -489,15 +504,42 @@ func can_see(p: Node2D) -> bool:
 		return sight_override == 1
 	if p == null:
 		return false
-	if global_position.distance_to(p.global_position) > sight_range:
+	if global_position.distance_to(p.global_position) > effective_sight_range():
 		return false
 	if not is_inside_tree():
 		return true
 	var space := get_world_2d().direct_space_state
 	if space == null:
 		return true
-	var q := PhysicsRayQueryParameters2D.create(global_position, p.global_position, PlayerStats.LAYER_WORLD, [get_rid()])
-	return space.intersect_ray(q).is_empty()
+	# Two rays from our head: boy's chest and his head. Seen if either is clear, so a 1-tile
+	# piece (its top is below his head) never hides him; tall cover (2+ tiles) blocks both.
+	var from := eye_point()
+	for to in sight_targets(p):
+		var q := PhysicsRayQueryParameters2D.create(from, to, PlayerStats.LAYER_WORLD, [get_rid()])
+		if space.intersect_ray(q).is_empty():
+			return true
+	return false
+
+
+func effective_sight_range() -> float:
+	return minf(sight_range, SIGHT_RANGE_CAP)
+
+
+## Where the enemy looks from: top-centre of its collider, SIGHT_HEAD_INSET px down (global).
+func eye_point() -> Vector2:
+	var top := body_top(self)
+	return top + Vector2(0.0, minf(SIGHT_HEAD_INSET, maxf(_feet().y - top.y, 0.0) * 0.5))
+
+
+## The boy's two sight targets (global): [chest, head], from his own collider (any shape), so it
+## follows whatever size the boy has. Falls back to a point at his origin when he has no collider.
+static func sight_targets(p: Node2D) -> Array:
+	var feet := body_feet(p)
+	var top := body_top(p)
+	var h := maxf(feet.y - top.y, 0.0)
+	var head := top + Vector2(0.0, minf(SIGHT_HEAD_INSET, h * 0.25))
+	var chest := Vector2(feet.x, feet.y - h * 0.5)
+	return [chest, head]
 
 
 func is_lit_by(p: Node2D) -> bool:
@@ -517,6 +559,7 @@ func _on_bus_noise(at: Vector2, radius: float, _loudness: float, _source: Node) 
 		if _source != null and is_instance_valid(_source) and _source.has_method(&"is_lure"):
 			hear_lure(at)
 		else:
+			_edge_cue()
 			hear_noise()
 
 
@@ -526,6 +569,25 @@ func _on_noise(level: float, at: Vector2) -> void:
 		return
 	if global_position.distance_to(at) <= hear_radius * maxf(level, 0.5):
 		hear_noise()
+
+
+## Noise-driven pursuit from off screen: tell FE which edge it comes from (once per
+## OFFSCREEN_CUE_GAP). Called before the state change so it also covers a chase already running.
+func _edge_cue() -> void:
+	var p := _player()
+	if p == null or not is_off_screen():
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - _offscreen_cue_t < OFFSCREEN_CUE_GAP:
+		return
+	_offscreen_cue_t = now
+	var dir := (global_position - p.global_position).normalized()
+	if dir == Vector2.ZERO:
+		dir = Vector2.RIGHT
+	offscreen_approach.emit(dir)
+	_init_anim_hook()
+	anim_hook.emit_event(&"offscreen_approach")
+	FESignals.report_offscreen_approach(self, dir)
 
 
 func hear_noise() -> void:
@@ -649,6 +711,10 @@ static func anim_length(slot: String, fallback: float) -> float:
 ## Seconds from reach start to the catch: reach_time if > 0, else the reach slot's catch frame
 ## from the manifest (hit_frame / fps; puppet_reach_up: 6 / 10 = 0.6 s), else 0.6 s.
 func reach_delay() -> float:
+	return maxf(_reach_delay_raw(), REACH_MIN_WINDUP)   # never less than a readable wind-up
+
+
+func _reach_delay_raw() -> float:
 	if reach_time > 0.0:
 		return reach_time
 	var m := _reach_meta()
@@ -721,31 +787,37 @@ func _note_perch(p: Node2D) -> void:
 
 
 func _enter_reach() -> void:
-	_reach_total = maxf(reach_delay(), 0.0)
-	_state_left = _reach_saved if _reach_resume_left > 0.0 else _reach_total
-	_reach_resume_left = 0.0
+	# Always a FULL wind-up, resumed or not: the timer and the visible reach_windup clip restart
+	# together (the old resume carried the remaining time, so a catch could land 0.03 s after
+	# the clip began again).
+	_reach_total = maxf(reach_delay(), REACH_MIN_WINDUP)
+	_state_left = _reach_total
+	_reach_elapsed = 0.0
 	reach_progress = 0.0
 	_set_state(State.REACH)
+	if _spr != null and not anim_reach.is_empty() and _spr.animation == anim_reach:
+		_spr.set_frame_and_progress(0, 0.0)   # replay the clip from its first frame
+		_spr.play(anim_reach)
 	reach_started.emit()
 
 
 ## The reach holds while he stands perched within reach (perch_in_reach). Leaving it in any
-## way (hop / walk off, onto a stair, out of x) cancels at once; back in reach within
-## REACH_RESUME_TIME resumes the remaining time, so hopping in place can't reset the reach.
+## way (hop / walk off, onto a stair, out of x) cancels at once. Coming back in reach starts a
+## NEW reach with its full wind-up (>= REACH_MIN_WINDUP), clip and timer together; hopping in
+## place buys him a fresh telegraph, never a catch that lands right after it restarts.
 func _tick_reach(delta: float, p: Node2D) -> void:
 	_stop_x(delta)
 	if p == null or not perch_in_reach(p):
-		_reach_saved = _state_left
-		_reach_resume_left = REACH_RESUME_TIME
 		_set_state(State.CHASE)   # hopped off / out of reach in time: reach_ended(false)
 		return
 	_state_left -= delta
+	_reach_elapsed += delta
 	reach_progress = clampf(1.0 - _state_left / maxf(_reach_total, 1e-4), 0.0, 1.0)
-	if _state_left > 1e-4:   # same float slack as STARTLED (36 x 1/60 ends a 0.6 s reach)
+	# same float slack as STARTLED (36 x 1/60 ends a 0.6 s reach); never before the min wind-up
+	if _state_left > 1e-4 or _reach_elapsed < REACH_MIN_WINDUP - 1e-3:
 		return
 	_refresh_anim(0.0)  # publish reach_strike (and its event) before RECOVER
 	_reach_landing = true
-	_reach_resume_left = 0.0
 	if PlayerStats.take_hit(1):
 		on_landed_hit(p)   # -> RECOVER, reach_ended(true)
 	else:
@@ -1439,7 +1511,6 @@ func tick(delta: float) -> void:
 	var p := _player()
 	var sees := p != null and can_see(p)
 	_track_left = maxf(_track_left - delta, 0.0)
-	_reach_resume_left = maxf(_reach_resume_left - delta, 0.0)
 	_note_perch(p)
 	_tick_shake_watch(delta, p)
 	# the resume window runs only while he is away from the piece (time on top doesn't use it up)
@@ -1801,6 +1872,21 @@ static func body_feet(b: Node2D) -> Vector2:
 	if not cs.is_inside_tree():
 		return b.global_position + cs.position + Vector2(0, he.y)
 	return cs.global_transform * Vector2(0, he.y)
+
+
+## Top-centre of any body's first enabled CollisionShape2D child (global); its origin if none.
+static func body_top(b: Node2D) -> Vector2:
+	var cs: CollisionShape2D = null
+	for c in b.get_children():
+		if c is CollisionShape2D and (c as CollisionShape2D).shape != null and not (c as CollisionShape2D).disabled:
+			cs = c
+			break
+	if cs == null:
+		return b.global_position
+	var he := shape_half_extents(cs.shape)
+	if not cs.is_inside_tree():
+		return b.global_position + cs.position - Vector2(0, he.y)
+	return cs.global_transform * Vector2(0, -he.y)
 
 
 ## Origin -> feet, global. Kept as `_foot()` (its y) for older callers/tests.
