@@ -86,11 +86,11 @@ path = "assets/art/characters/boy_jump.png"
 slot = "boy_jump"
 status = "ai"
 frame_size = [64, 64]
-frames = 4
-fps = 10
+frames = 7
+fps = 12
 loop = false
 pivot = [32, 63]
-notes = "64x64 jump: 0 takeoff, 1 rise, 2 apex, 3 fall. Pick frame by vertical velocity or play once; hold 3 while falling"
+notes = "64x64 boy jump, 7f @12fps, no loop, pivot [32, 63]. Frames 1 / 2 / 3 keep their old meaning (rise / apex / fall) so the current velocity frame-pick (PlayerController: 1 if vy < -60, 2 if |vy| < 60, else 3) still reads right. 0 anticipation crouch (squash, arms swung back), 1 RISE full stretch (toes pointed, arms thrown up), 2 APEX compact tuck, 3 FALL start (untucks, arms opening), 4-5 fall flutter (arms high, hair flies up; 4 and 5 differ by a 2-3 px arm paddle, loop 4-5 on a long fall), 6 brace (legs reach for the floor, knees soft), then boy_land on touchdown. Suggested pick when wired: rise 1, apex 2, falling 3 then 4-5 looping, 6 when close to the floor; or play 0-6 once. Warm rim, cool shadow, no smear."
 
 [[asset]]
 path = "assets/art/characters/boy_land.png"
@@ -132,12 +132,12 @@ path = "assets/art/characters/boy_throw.png"
 slot = "boy_throw"
 status = "ai"
 frame_size = [64, 64]
-frames = 4
-fps = 12
+frames = 6
+fps = 18
 loop = false
 pivot = [32, 63]
-hand_points = [[23, 23], [32, 22], [49, 40], [43, 46]]
-notes = "64x64 overhead throw: 0 wind-up, 1 forward, 2 release (spawn projectile at hand point), 3 follow-through. Attach points per frame in hand_points"
+hand_points = [[24, 23], [22, 24], [32, 22], [49, 40], [43, 46], [39, 43]]
+notes = "64x64 boy overhead throw, 6f @18fps (0.33 s, the same length as the controller throw timer), no loop, pivot [32, 63]: 0 wind-up (object pulled back over the head), 1 cocked (deepest back arch, front foot lifted), 2 drive (front foot plants, arms over the top), 3 RELEASE (spawn the projectile at the hand point; 0.17 s in, same timing as the old frame 2 of 4), 4 follow-through (arms past the knee, back foot lifts), 5 recover (back foot down, straightening). hand_points = one [x, y] per frame: the held-item attach (midpoint of both hands, 1 px above), draw the held item with its bottom-centre there on frames 0-2. No motion smear."
 
 [[asset]]
 path = "assets/art/characters/boy_climb_stairs.png"
@@ -155,11 +155,11 @@ path = "assets/art/characters/boy_hurt.png"
 slot = "boy_hurt"
 status = "ai"
 frame_size = [64, 64]
-frames = 3
-fps = 12
+frames = 6
+fps = 15
 loop = false
 pivot = [32, 63]
-notes = "64x64 hit reaction: 0 white hit-flash squash, 1 knock-back, 2 recover. Play once then return to idle/run"
+notes = "64x64 boy hit reaction, 6f @15fps (0.4 s, the same length as the controller hurt timer), no loop, pivot [32, 63], feet on the floor (front toe lifts on 1-2): 0 hit squash with a light warm flash (eyes shut), 1 knock-back (front foot kicks up, red tint), 2 recoil overshoot (arched back, arms flung, fading red), 3 stagger catch (front foot slaps down, knees bend), 4 recover forward, 5 settle with the flashlight back up. Play once then return to idle / run. No motion smear."
 
 [[asset]]
 path = "assets/art/characters/boy_death.png"
@@ -171,6 +171,39 @@ fps = 10
 loop = false
 pivot = [32, 63]
 notes = "64x64 boy death / caught, 10f @10fps, no loop, pivot [32, 63]: 0 solid hit squash (readable, not a washed-out ghost), 1-2 stumble back, 3 knees buckle, 4-5 falling, 6 floor-impact squash, 7 limp, 8 still (eyes shut, flashlight dropped along the body), 9 faded ghost of that still pose. No motion smear. Play once and hold the last (ghost) frame on the game-over beat."
+
+[[asset]]
+path = "assets/art/characters/boy_walk.png"
+slot = "boy_walk"
+status = "ai"
+frame_size = [64, 64]
+frames = 8
+fps = 10
+loop = true
+pivot = [32, 63]
+notes = "64x64 boy cautious WALK loop, 8f @10fps (0.8 s, two steps), pivot [32, 63], feet on y=62-63 on stance frames: 0 contact (front heel down), 1 down (weight onto the front foot), 2 passing, 3 up, 4-7 the same with the other leg. Flashlight held out ahead in the front hand with a small counter-swing (beam stays roughly level), back arm swings a little with the elbow tucked, light bob (~1 px down after each contact), slight forward lean, hair lag, nervous glance back on 5-6. Warm flashlight rim, cool hue-shifted shadow on the back edge, no motion smear. Used for the walk anim state (below run speed); spawn vfx_dust_step on the contact frames 0 and 4 if wanted (softer than run)."
+
+[[asset]]
+path = "assets/art/characters/boy_caught.png"
+slot = "boy_caught"
+status = "ai"
+frame_size = [64, 64]
+frames = 8
+fps = 10
+loop = false
+pivot = [32, 63]
+notes = "64x64 boy CAUGHT (grabbed by a puppet), 8f @10fps (0.8 s), play once and hold frame 7, pivot [32, 63], feet on the floor every frame (toes only on 2): 0 SEIZED jolt (squash, eyes wide, hair spikes up, flashlight jerks up), 1 yanked back (big lean back, front foot drags, arms reach forward), 2 hauled up onto his toes (arms flail up, beam sweeps the ceiling), 3 struggles forward (leans in, both hands clawing ahead, teeth gritted), 4 yanked back harder (flashlight swings down, back foot skids), 5 squirm (knees bend, back hand pushes at the grip behind him), 6 terrified freeze (shrinks back, hands up to the chest, sweat), 7 hold: a 1 px tremble off 6. The grip comes from BEHIND him (he is pulled toward his back), so face him away from the grabbing puppet. No puppet is baked in. Plays on the caught state (health 0) before / instead of boy_death; pair with puppet_bite on the puppet. No motion smear."
+
+[[asset]]
+path = "assets/art/characters/boy_shaken_off.png"
+slot = "boy_shaken_off"
+status = "ai"
+frame_size = [64, 64]
+frames = 7
+fps = 12
+loop = false
+pivot = [32, 63]
+notes = "64x64 boy SHAKEN OFF a rattled perch (PlayerController.shake_off / shaken_off signal), 7f @12fps (0.58 s), play once and hold frame 6 until touchdown, then boy_land. Pivot [32, 63]. Faces the push direction (shake_off sets facing = dir). 0 the perch jolts (knees buckle, arms thrown wide, feet still on y=62-63), 1 wobble back on one foot windmilling (back foot on the floor), 2 kicked off: pitched forward, both feet leave, arms flung ahead, 3-5 airborne flail (legs bicycle, arms windmill, hair flies up), 6 brace for the floor (legs reach down, knees soft, arms out). Frames 2-6 are airborne poses: the art does not bake any height, physics moves him; feet stay within 6 px of the pivot row so the swap to boy_land does not pop. No motion smear."
 
 [[asset]]
 path = "assets/art/characters/puppet_calm.png"
@@ -206,7 +239,7 @@ fps = 16
 loop = true
 pivot = [32, 63]
 eye_points = [[[29, 29], [38, 34]], [[30, 28], [37, 33]], [[30, 26], [37, 31]], [[30, 25], [38, 29]], [[30, 26], [38, 29]], [[29, 28], [37, 33]], [[31, 30], [38, 36]], [[29, 28], [37, 33]], [[30, 26], [37, 31]], [[30, 25], [37, 30]], [[30, 26], [37, 30]], [[29, 28], [37, 32]]]
-notes = "64x64 enraged SCUTTLE chase loop (moving right; flip_h for left), 12f @16fps loop, pivot [32, 63]: the fingers walk like legs on the floor in alternating pairs (feet planted on y=62-63 during stance), body leans forward and bobs on each contact, sleeve trails, red scream mouth opens and snaps shut on frame 6 (lunge + smear), red eye glint every frame, red rim light, smear on the passing and snap frames. eye_points = per-frame eye centres for the unlit eye glint: one entry per frame (same count as frames), each a list of [x, y] frame-pixel points (0,0 = frame top-left, integer pixel the eye is centred on, measured from the art within 0.5 px; [] = eyes closed/hidden on that frame, draw nothing). Coordinates are in UNFLIPPED frame space; when the puppet is flipped use x' = frame_w - 1 - x (y unchanged). Flipping is an exact pixel mirror on the 64 px frames. Draw the glint (centre pivot) centred on each point (the point is the centre of the dark eye socket that holds the orange-red glint). FE picks the glint by enemy STATE (CALM/RETURN -> vfx_eye_glint_calm; STARTLED/CHASE/SEARCH/REACH/RATTLE/RECOVER -> vfx_eye_glint; STUNNED -> none)."
+notes = "64x64 enraged SCUTTLE chase loop (moving right; flip_h for left), 12f @16fps loop, pivot [32, 63]: the fingers walk like legs on the floor in alternating pairs (feet planted on y=62-63 during stance), body leans forward and bobs on each contact, sleeve trails, red scream mouth opens and snaps shut on frame 6 (lunge: the body punches 1.6 px forward and tilts 5 deg), red eye glint every frame, red rim light, stronger pose arc on the passing and snap frames. No motion smear (the smear trails were removed; poses and eye positions are unchanged). eye_points = per-frame eye centres for the unlit eye glint: one entry per frame (same count as frames), each a list of [x, y] frame-pixel points (0,0 = frame top-left, integer pixel the eye is centred on, measured from the art within 0.5 px; [] = eyes closed/hidden on that frame, draw nothing). Coordinates are in UNFLIPPED frame space; when the puppet is flipped use x' = frame_w - 1 - x (y unchanged). Flipping is an exact pixel mirror on the 64 px frames. Draw the glint (centre pivot) centred on each point (the point is the centre of the dark eye socket that holds the orange-red glint). FE picks the glint by enemy STATE (CALM/RETURN -> vfx_eye_glint_calm; STARTLED/CHASE/SEARCH/REACH/RATTLE/RECOVER -> vfx_eye_glint; STUNNED -> none)."
 
 [[asset]]
 path = "assets/art/characters/puppet_bite.png"
@@ -231,6 +264,30 @@ loop = true
 pivot = [32, 63]
 eye_points = [[[28, 35], [36, 35]], [[28, 32], [36, 34]], [[29, 34], [36, 34]], [[28, 32], [36, 34]], [[28, 35], [36, 35]], [[28, 33], [36, 34]], [[28, 34], [36, 33]], [[28, 33], [36, 34]]]
 notes = "64x64 puppet give-up / RETURN walk, 8f @8fps loop, pivot [32, 63]: slower and deflated (body sits lower, fingers droop, small tired steps) but the face stays consistent with chase/bite — dark eye sockets and a small closed/grimace mouth, no baked eye glint. Play on a loop while the enemy is in the RETURN state; FE should use vfx_eye_glint_calm on its eye_points. eye_points = per-frame eye centres for the unlit eye glint: one entry per frame (same count as frames), each a list of [x, y] frame-pixel points (0,0 = frame top-left, integer pixel the eye is centred on, measured from the art within 0.5 px; [] = eyes closed/hidden on that frame, draw nothing). Coordinates are in UNFLIPPED frame space; when the puppet is flipped use x' = frame_w - 1 - x (y unchanged). Flipping is an exact pixel mirror on the 64 px frames. Draw the glint (centre pivot) centred on each point (the point is the centre of the dark eye socket that holds the orange-red glint). FE picks the glint by enemy STATE (CALM/RETURN -> vfx_eye_glint_calm; STARTLED/CHASE/SEARCH/REACH/RATTLE/RECOVER -> vfx_eye_glint; STUNNED -> none)."
+
+[[asset]]
+path = "assets/art/characters/puppet_stunned.png"
+slot = "puppet_stunned"
+status = "ai"
+frame_size = [64, 64]
+frames = 8
+fps = 8
+loop = true
+pivot = [32, 63]
+eye_points = [[[26, 31], [35, 31]], [[28, 30], [36, 30]], [[29, 29], [37, 29]], [[28, 30], [36, 30]], [[26, 31], [35, 31]], [[25, 31], [33, 29]], [[25, 30], [33, 28]], [[25, 31], [33, 30]]]
+notes = "64x64 puppet STUNNED loop (dazed in the flashlight), 8f @8fps (1.0 s), pivot [32, 63]. FLOAT form, the same build as puppet_calm / puppet_startle, so it follows on from puppet_startle's hold frame: the hand sways side to side (+-9 deg, +-1.6 px) and bobs, fingers wilt and droop with a lagging wave, slack half-open mouth, dark sockets with the pupils rolling, three small amber dizzy sparks circling above the fingers (no white, no halo; they stay inside the frame), warm flashlight rim on the right and top. Shadow on the floor every frame. Loop while the enemy is STUNNED (today STUNNED reuses puppet_startle and holds its last frame). eye_points = per-frame eye centres for the unlit eye glint: one entry per frame (same count as frames), each a list of [x, y] frame-pixel points (0,0 = frame top-left, integer pixel the eye is centred on, measured from the art within 0.5 px; [] = eyes closed/hidden on that frame, draw nothing). Coordinates are in UNFLIPPED frame space; when the puppet is flipped use x' = frame_w - 1 - x (y unchanged). Flipping is an exact pixel mirror on the 64 px frames. Draw the glint (centre pivot) centred on each point (the point is the centre of the dark eye socket that holds the orange-red glint). FE picks the glint by enemy STATE (CALM/RETURN -> vfx_eye_glint_calm; STARTLED/CHASE/SEARCH/REACH/RATTLE/RECOVER -> vfx_eye_glint; STUNNED -> none)."
+
+[[asset]]
+path = "assets/art/characters/puppet_patrol.png"
+slot = "puppet_patrol"
+status = "ai"
+frame_size = [64, 64]
+frames = 8
+fps = 10
+loop = true
+pivot = [32, 63]
+eye_points = [[[28, 31], [37, 33]], [[29, 30], [37, 32]], [[29, 29], [37, 31]], [[28, 30], [37, 32]], [[28, 31], [37, 33]], [[29, 30], [37, 32]], [[29, 29], [37, 31]], [[28, 30], [37, 32]]]
+notes = "64x64 puppet calm PATROL walk loop, 8f @10fps (0.8 s), pivot [32, 63], moving right (flip_h for left). SCUTTLE form, the same build as puppet_chase / puppet_return: the fingers walk like legs at an unhurried pace (stance feet on y=62-63, 7 px stride, 4.6 px lift), upright body with a gentle bob, sleeve trails a little, mouth shut, dark sockets glancing ahead (0-4) then back over its shoulder (5-7), no baked glint. Sits between puppet_return (slumped, slower) and puppet_chase (lunging). Loop while the enemy is moving in CALM (patrol); it also suits RETURN if BE maps RETURN to patrol. eye_points = per-frame eye centres for the unlit eye glint: one entry per frame (same count as frames), each a list of [x, y] frame-pixel points (0,0 = frame top-left, integer pixel the eye is centred on, measured from the art within 0.5 px; [] = eyes closed/hidden on that frame, draw nothing). Coordinates are in UNFLIPPED frame space; when the puppet is flipped use x' = frame_w - 1 - x (y unchanged). Flipping is an exact pixel mirror on the 64 px frames. Draw the glint (centre pivot) centred on each point (the point is the centre of the dark eye socket that holds the orange-red glint). FE picks the glint by enemy STATE (CALM/RETURN -> vfx_eye_glint_calm; STARTLED/CHASE/SEARCH/REACH/RATTLE/RECOVER -> vfx_eye_glint; STUNNED -> none)."
 
 [[asset]]
 path = "assets/art/characters/puppet_chase_float.png"
